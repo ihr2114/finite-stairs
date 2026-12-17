@@ -1,0 +1,2095 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>유한의 계단 — 파티 랭킹 챌린지</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    input {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      background: #0f172a;
+      touch-action: manipulation;
+    }
+    .game-shell {
+      height: 100dvh;
+      max-height: 100dvh;
+    }
+    .ctrl-btn {
+      transition: transform 0.06s ease, box-shadow 0.06s ease, filter 0.1s ease;
+    }
+    .ctrl-btn:active,
+    .ctrl-btn.pressed {
+      transform: translateY(4px) scale(0.98);
+      box-shadow: 0 2px 0 0 rgba(15, 23, 42, 0.45) !important;
+      filter: brightness(1.06);
+    }
+    .ctrl-btn:disabled {
+      opacity: 0.45;
+      pointer-events: none;
+    }
+    .quiz-btn {
+      transition: transform 0.07s ease, box-shadow 0.07s ease;
+    }
+    .quiz-btn:active {
+      transform: translateY(3px) scale(0.97);
+    }
+    @keyframes pulseSoft {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.04); opacity: 0.85; }
+    }
+    .pulse-soft {
+      animation: pulseSoft 1.5s ease-in-out infinite;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.88); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .pop-in {
+      animation: popIn 0.14s ease-out forwards;
+    }
+    /* Custom scrollbar for ranking list */
+    .rank-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .rank-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .rank-scroll::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.35);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-900 flex items-center justify-center">
+  <div class="game-shell w-full max-w-md mx-auto relative flex flex-col overflow-hidden bg-sky-200 shadow-2xl">
+    <!-- Top HUD -->
+    <header class="relative z-20 px-3.5 pt-2.5 pb-2 bg-slate-900/40 backdrop-blur-md text-white border-b border-white/15">
+      <div class="flex items-center justify-between gap-2 mb-1">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="flex items-baseline gap-1">
+            <span id="stepDisplay" class="text-2xl font-black tabular-nums leading-none">0</span>
+            <span class="text-xs font-bold text-white/75">/ 50</span>
+          </div>
+          <span id="modeBadgeHud" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold tracking-wide bg-emerald-500/80 text-white uppercase">EASY</span>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <!-- Lives -->
+          <div id="heartsHud" class="flex items-center gap-0.5 bg-slate-900/45 px-2 py-1 rounded-full border border-white/15 text-xs leading-none" title="남은 기회">
+            ❤️❤️❤️
+          </div>
+
+          <!-- Timer -->
+          <div class="flex items-baseline gap-0.5 bg-slate-900/45 px-2.5 py-1 rounded-full border border-white/15">
+            <span id="timeDisplay" class="text-base font-extrabold tabular-nums leading-none text-emerald-300">30.0</span>
+            <span class="text-[10px] font-bold text-white/75">초</span>
+          </div>
+
+          <!-- Mute -->
+          <button
+            id="muteBtn"
+            type="button"
+            aria-label="소리 켜기/끄기"
+            class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 flex items-center justify-center border border-white/20 transition"
+          >
+            <svg id="soundOnIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+            <svg id="soundOffIcon" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <line x1="23" y1="9" x2="17" y2="15"></line>
+              <line x1="17" y1="9" x2="23" y2="15"></line>
+            </svg>
+          </button>
+
+          <!-- Home / New Player -->
+          <button
+            id="homeBtn"
+            type="button"
+            aria-label="처음 화면으로"
+            class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 flex items-center justify-center border border-white/20 transition"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 10.5L12 3l9 7.5"></path>
+              <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Player name mini bar -->
+      <div class="flex items-center justify-between text-[11px] text-white/85 mb-1">
+        <span class="truncate font-semibold">
+          <span id="playerCharEmoji">🦖</span>
+          <span id="playerNameHud">플레이어</span>
+        </span>
+        <span id="attemptHud" class="font-bold tabular-nums text-sky-100">도전 1 / 3</span>
+      </div>
+
+      <!-- Time progress bar -->
+      <div class="w-full h-2 bg-slate-900/45 rounded-full overflow-hidden border border-white/10">
+        <div
+          id="timeBar"
+          class="h-full rounded-full bg-emerald-400 transition-[width,background-color] duration-75 ease-linear"
+          style="width: 100%;"
+        ></div>
+      </div>
+    </header>
+
+    <!-- Game Canvas Area -->
+    <main id="canvasWrap" class="relative flex-1 w-full overflow-hidden">
+      <canvas id="gameCanvas" class="block w-full h-full"></canvas>
+
+      <!-- Subtle floating badge before first step -->
+      <div
+        id="readyHint"
+        class="hidden pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 z-10 px-3.5 py-1.5 rounded-full bg-slate-900/80 text-white text-xs font-bold shadow-lg whitespace-nowrap pulse-soft"
+      >
+        첫 계단을 오르면 타이머 시작!
+      </div>
+
+      <!-- Hard Mode Arithmetic Quiz Overlay -->
+      <div
+        id="quizOverlay"
+        class="hidden absolute inset-0 z-30 flex items-center justify-center px-5 bg-slate-900/50 backdrop-blur-[2px]"
+      >
+        <div class="pop-in w-full max-w-[300px] rounded-3xl bg-white/95 shadow-2xl p-5 text-center border-2 border-rose-300">
+          <div class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[11px] font-extrabold mb-2">
+            <span id="quizCountBadge">🔥 돌발 퀴즈 1 / 3</span>
+            <span class="text-slate-400">·</span>
+            <span class="text-rose-600 animate-pulse">⏱ 타이머 진행중</span>
+          </div>
+          <p class="text-[11px] font-semibold text-slate-500 mb-1">정답이 있는 방향을 고르면 회전해서 올라갑니다!</p>
+          <div id="quizQuestion" class="text-4xl font-black text-slate-900 tracking-tight my-3 tabular-nums">
+            7 + 5 = ?
+          </div>
+          <div class="grid grid-cols-2 gap-3 mt-4">
+            <button
+              id="quizLeftBtn"
+              type="button"
+              class="quiz-btn py-4 px-2 rounded-2xl bg-indigo-500 hover:bg-indigo-400 text-white font-black text-2xl shadow-[0_4px_0_0_#312e81] flex flex-col items-center justify-center leading-none"
+            >
+              <span id="quizLeftVal" class="tabular-nums">12</span>
+              <span class="text-[10px] font-bold text-indigo-100 mt-1.5">← 왼쪽 (A)</span>
+            </button>
+            <button
+              id="quizRightBtn"
+              type="button"
+              class="quiz-btn py-4 px-2 rounded-2xl bg-rose-500 hover:bg-rose-400 text-white font-black text-2xl shadow-[0_4px_0_0_#881337] flex flex-col items-center justify-center leading-none"
+            >
+              <span id="quizRightVal" class="tabular-nums">11</span>
+              <span class="text-[10px] font-bold text-rose-100 mt-1.5">오른쪽 (D) →</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Title / Setup Overlay -->
+      <div
+        id="titleOverlay"
+        class="absolute inset-0 z-20 flex flex-col items-center justify-center px-5 bg-slate-900/35 backdrop-blur-[2px] overflow-y-auto py-3"
+      >
+        <div class="w-full max-w-[330px] rounded-3xl bg-white/95 shadow-2xl p-5 text-center border border-white">
+          <div class="flex items-center justify-between mb-2">
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-extrabold">
+              50계단 · 기회 3번
+            </span>
+            <button
+              id="openRankFromTitleBtn"
+              type="button"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-extrabold transition"
+            >
+              🏆 랭킹 (<span id="rankCountBadge">0</span>)
+            </button>
+          </div>
+
+          <h1 class="text-2xl font-black tracking-tight text-slate-900 mb-1">유한의 계단</h1>
+          <p class="text-[12px] text-slate-500 mb-3.5">
+            닉네임을 적고 3번의 기회 동안 최고 기록에 도전하세요!
+          </p>
+
+          <!-- Nickname -->
+          <div class="text-left mb-3">
+            <label for="nicknameInput" class="block text-[11px] font-extrabold text-slate-600 mb-1 pl-1">닉네임</label>
+            <input
+              id="nicknameInput"
+              type="text"
+              maxlength="12"
+              placeholder="닉네임 입력 (예: 지민)"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 border border-slate-200 focus:border-slate-900 focus:bg-white focus:outline-none text-sm font-bold text-slate-900 placeholder:text-slate-400"
+            />
+          </div>
+
+          <!-- Character Picker -->
+          <div class="text-left mb-3">
+            <span class="block text-[11px] font-extrabold text-slate-600 mb-1 pl-1">캐릭터 선택</span>
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                id="charDinoBtn"
+                type="button"
+                class="char-opt py-2 px-2 rounded-xl border-2 border-emerald-500 bg-emerald-50 text-emerald-900 font-extrabold text-xs flex items-center justify-center gap-1.5 transition"
+              >
+                <span class="text-lg leading-none">🦖</span>
+                <span>꼬마 공룡</span>
+              </button>
+              <button
+                id="charDogBtn"
+                type="button"
+                class="char-opt py-2 px-2 rounded-xl border-2 border-slate-200 bg-slate-50 text-slate-600 font-extrabold text-xs flex items-center justify-center gap-1.5 transition"
+              >
+                <span class="text-lg leading-none">🐶</span>
+                <span>하찮은 강아지</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Mode Picker -->
+          <div class="text-left mb-4">
+            <span class="block text-[11px] font-extrabold text-slate-600 mb-1 pl-1">난이도 선택</span>
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                id="modeEasyBtn"
+                type="button"
+                class="py-2.5 px-2 rounded-xl border-2 border-emerald-500 bg-emerald-50 text-emerald-900 font-extrabold text-xs transition flex flex-col items-center"
+              >
+                <span class="text-sm font-black">EASY</span>
+                <span class="text-[10px] font-semibold opacity-80 mt-0.5">30초 · 기본 조작</span>
+              </button>
+              <button
+                id="modeHardBtn"
+                type="button"
+                class="py-2.5 px-2 rounded-xl border-2 border-slate-200 bg-slate-50 text-slate-600 font-extrabold text-xs transition flex flex-col items-center"
+              >
+                <span class="text-sm font-black">HARD</span>
+                <span class="text-[10px] font-semibold opacity-80 mt-0.5">20초 · 돌발퀴즈 3회</span>
+              </button>
+            </div>
+          </div>
+
+          <button
+            id="startBtn"
+            type="button"
+            class="w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white font-extrabold text-base shadow-lg transition"
+          >
+            도전 시작!
+          </button>
+        </div>
+      </div>
+
+      <!-- Attempt Result Overlay -->
+      <div
+        id="resultOverlay"
+        class="hidden absolute inset-0 z-20 flex flex-col items-center justify-center px-5 bg-slate-900/45 backdrop-blur-[3px]"
+      >
+        <div class="pop-in w-full max-w-[320px] rounded-3xl bg-white/95 shadow-2xl p-5 text-center border border-white">
+          <div id="resultBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold mb-2 bg-rose-100 text-rose-700">
+            1번째 도전 실패
+          </div>
+          <h2 id="resultTitle" class="text-2xl font-black text-slate-900 mb-1">방향을 잘못 골랐어요!</h2>
+          <p id="resultSub" class="text-xs text-slate-500 mb-3.5">남은 기회로 더 높은 기록에 도전해 보세요.</p>
+
+          <div class="grid grid-cols-2 gap-2.5 mb-3">
+            <div class="rounded-2xl bg-slate-100 py-2.5 px-2">
+              <div class="text-[10px] font-bold text-slate-500">이번 계단</div>
+              <div id="resultSteps" class="text-xl font-black text-slate-900 tabular-nums">0 / 50</div>
+            </div>
+            <div class="rounded-2xl bg-slate-100 py-2.5 px-2">
+              <div id="resultTimeLabel" class="text-[10px] font-bold text-slate-500">경과 시간</div>
+              <div id="resultTime" class="text-xl font-black text-slate-900 tabular-nums">0.00초</div>
+            </div>
+          </div>
+
+          <div class="text-xs font-bold text-slate-600 bg-amber-50 border border-amber-200 rounded-xl py-2 px-3 mb-4">
+            <span id="sessionBestText">현재 내 최고: 0계단</span>
+          </div>
+
+          <button
+            id="retryBtn"
+            type="button"
+            class="w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white font-extrabold text-sm shadow-lg transition"
+          >
+            다음 기회 도전 (남은 2번)
+          </button>
+
+          <button
+            id="finishEarlyBtn"
+            type="button"
+            class="hidden mt-2 w-full py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition"
+          >
+            지금 기록 확정하고 랭킹 보기
+          </button>
+        </div>
+      </div>
+
+      <!-- Leaderboard Overlay -->
+      <div
+        id="rankOverlay"
+        class="hidden absolute inset-0 z-30 flex flex-col items-center justify-center px-4 bg-slate-900/55 backdrop-blur-[4px]"
+      >
+        <div class="pop-in w-full max-w-[340px] max-h-[92%] flex flex-col rounded-3xl bg-white/95 shadow-2xl p-5 border border-white">
+          <div class="text-center mb-3">
+            <div class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-extrabold mb-1">
+              🏆 명예의 전당
+            </div>
+            <h2 class="text-xl font-black text-slate-900">전체 랭킹</h2>
+            <p id="rankSubtitle" class="text-[11px] text-slate-500 mt-0.5">클리어 우선 · 같은 계단은 빠른 시간 순</p>
+          </div>
+
+          <!-- Filter Tabs -->
+          <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl mb-3 text-[11px] font-extrabold">
+            <button id="filterAllBtn" type="button" class="py-1.5 rounded-lg bg-white text-slate-900 shadow-sm transition">전체</button>
+            <button id="filterEasyBtn" type="button" class="py-1.5 rounded-lg text-slate-500 transition">EASY</button>
+            <button id="filterHardBtn" type="button" class="py-1.5 rounded-lg text-slate-500 transition">HARD</button>
+          </div>
+
+          <!-- Ranking List -->
+          <div id="rankList" class="rank-scroll flex-1 min-h-[150px] max-h-[260px] overflow-y-auto space-y-1.5 pr-0.5 mb-3">
+            <!-- populated dynamically -->
+          </div>
+
+          <!-- Actions -->
+          <div class="flex flex-col gap-2">
+            <button
+              id="newPlayerBtn"
+              type="button"
+              class="w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white font-extrabold text-sm shadow-lg transition"
+            >
+              새 플레이어 도전하기
+            </button>
+            <div class="flex gap-2">
+              <button
+                id="closeRankBtn"
+                type="button"
+                class="hidden flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition"
+              >
+                돌아가기
+              </button>
+              <button
+                id="clearRankBtn"
+                type="button"
+                class="flex-1 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs transition"
+              >
+                랭킹 초기화
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom Controls -->
+    <footer class="relative z-20 px-4 pt-3 pb-4 bg-slate-900/90 backdrop-blur-md border-t border-white/10">
+      <div class="grid grid-cols-2 gap-3">
+        <button
+          id="turnBtn"
+          type="button"
+          class="ctrl-btn flex flex-col items-center justify-center py-3.5 rounded-2xl bg-indigo-500 hover:bg-indigo-400 text-white font-extrabold shadow-[0_5px_0_0_#312e81]"
+        >
+          <div class="flex items-center gap-1.5 text-lg leading-tight">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 1l4 4-4 4"></path>
+              <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+              <path d="M7 23l-4-4 4-4"></path>
+              <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+            </svg>
+            <span id="turnBtnLabel">방향 전환</span>
+          </div>
+          <span id="turnBtnHint" class="text-[11px] font-semibold text-indigo-100 mt-1">← · A · Z</span>
+        </button>
+
+        <button
+          id="climbBtn"
+          type="button"
+          class="ctrl-btn flex flex-col items-center justify-center py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-extrabold shadow-[0_5px_0_0_#065f46]"
+        >
+          <div class="flex items-center gap-1.5 text-lg leading-tight">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="18 15 12 9 6 15"></polyline>
+            </svg>
+            <span>오르기</span>
+          </div>
+          <span class="text-[11px] font-semibold text-emerald-100 mt-1">↑ · Space · D</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const GOAL_STEPS = 50;
+      const MAX_LIVES = 3;
+      const MODE_CONFIG = {
+        easy: { label: "EASY", timeLimit: 30.0, quizOnTurn: false },
+        hard: { label: "HARD", timeLimit: 20.0, quizOnTurn: true }
+      };
+      const RANK_STORAGE_KEY = "finite_stairs_party_rankings_v2";
+
+      // DOM elements
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+      const canvasWrap = document.getElementById("canvasWrap");
+
+      const stepDisplay = document.getElementById("stepDisplay");
+      const timeDisplay = document.getElementById("timeDisplay");
+      const timeBar = document.getElementById("timeBar");
+      const modeBadgeHud = document.getElementById("modeBadgeHud");
+      const heartsHud = document.getElementById("heartsHud");
+      const playerCharEmoji = document.getElementById("playerCharEmoji");
+      const playerNameHud = document.getElementById("playerNameHud");
+      const attemptHud = document.getElementById("attemptHud");
+      const readyHint = document.getElementById("readyHint");
+
+      const titleOverlay = document.getElementById("titleOverlay");
+      const resultOverlay = document.getElementById("resultOverlay");
+      const quizOverlay = document.getElementById("quizOverlay");
+      const rankOverlay = document.getElementById("rankOverlay");
+
+      const nicknameInput = document.getElementById("nicknameInput");
+      const charDinoBtn = document.getElementById("charDinoBtn");
+      const charDogBtn = document.getElementById("charDogBtn");
+      const modeEasyBtn = document.getElementById("modeEasyBtn");
+      const modeHardBtn = document.getElementById("modeHardBtn");
+      const openRankFromTitleBtn = document.getElementById("openRankFromTitleBtn");
+      const rankCountBadge = document.getElementById("rankCountBadge");
+
+      const quizCountBadge = document.getElementById("quizCountBadge");
+      const quizQuestion = document.getElementById("quizQuestion");
+      const quizLeftBtn = document.getElementById("quizLeftBtn");
+      const quizRightBtn = document.getElementById("quizRightBtn");
+      const quizLeftVal = document.getElementById("quizLeftVal");
+      const quizRightVal = document.getElementById("quizRightVal");
+
+      const resultBadge = document.getElementById("resultBadge");
+      const resultTitle = document.getElementById("resultTitle");
+      const resultSub = document.getElementById("resultSub");
+      const resultSteps = document.getElementById("resultSteps");
+      const resultTimeLabel = document.getElementById("resultTimeLabel");
+      const resultTime = document.getElementById("resultTime");
+      const sessionBestText = document.getElementById("sessionBestText");
+      const retryBtn = document.getElementById("retryBtn");
+      const finishEarlyBtn = document.getElementById("finishEarlyBtn");
+
+      const filterAllBtn = document.getElementById("filterAllBtn");
+      const filterEasyBtn = document.getElementById("filterEasyBtn");
+      const filterHardBtn = document.getElementById("filterHardBtn");
+      const rankList = document.getElementById("rankList");
+      const rankSubtitle = document.getElementById("rankSubtitle");
+      const newPlayerBtn = document.getElementById("newPlayerBtn");
+      const closeRankBtn = document.getElementById("closeRankBtn");
+      const clearRankBtn = document.getElementById("clearRankBtn");
+
+      const startBtn = document.getElementById("startBtn");
+      const homeBtn = document.getElementById("homeBtn");
+      const muteBtn = document.getElementById("muteBtn");
+      const soundOnIcon = document.getElementById("soundOnIcon");
+      const soundOffIcon = document.getElementById("soundOffIcon");
+
+      const turnBtn = document.getElementById("turnBtn");
+      const turnBtnLabel = document.getElementById("turnBtnLabel");
+      const turnBtnHint = document.getElementById("turnBtnHint");
+      const climbBtn = document.getElementById("climbBtn");
+
+      // Audio (Web Audio API)
+      let audioCtx = null;
+      let muted = false;
+      let lastTickSecond = 6;
+
+      function ensureAudio() {
+        if (muted) return null;
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return null;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playStepSound(step, isTurn) {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        const baseFreq = 260 + Math.min(step, GOAL_STEPS) * 9;
+        osc.type = isTurn ? "triangle" : "sine";
+        osc.frequency.setValueAtTime(isTurn ? baseFreq * 1.15 : baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.4, now + 0.065);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 0.095);
+      }
+
+      function playQuizPopSound() {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(740, now + 0.08);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 0.11);
+      }
+
+      function playTickSound() {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = "square";
+        osc.frequency.setValueAtTime(880, now);
+        gain.gain.setValueAtTime(0.04, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 0.055);
+      }
+
+      function playFailSound() {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(75, now + 0.32);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 0.38);
+      }
+
+      function playClearSound() {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, idx) => {
+          const now = ac.currentTime + idx * 0.085;
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(now);
+          osc.stop(now + 0.35);
+        });
+      }
+
+      // Ranking storage
+      function loadRankings() {
+        try {
+          const raw = localStorage.getItem(RANK_STORAGE_KEY);
+          if (!raw) return [];
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (e) {
+          return [];
+        }
+      }
+
+      function saveRankings(list) {
+        try {
+          localStorage.setItem(RANK_STORAGE_KEY, JSON.stringify(list));
+        } catch (e) {
+          // ignore
+        }
+      }
+
+      function compareRecords(a, b) {
+        if (a.cleared !== b.cleared) return a.cleared ? -1 : 1;
+        if (a.cleared && b.cleared) {
+          if (a.time !== b.time) return a.time - b.time;
+        }
+        if (a.steps !== b.steps) return b.steps - a.steps;
+        return a.time - b.time;
+      }
+
+      // App State
+      let rankings = loadRankings();
+      let rankFilter = "all";
+      let lastSavedId = null;
+      let clearConfirmArmed = false;
+
+      let selectedMode = "easy"; // "easy" | "hard"
+      let selectedChar = "dino"; // "dino" | "dog"
+      let currentPlayerName = "플레이어";
+      let livesLeft = MAX_LIVES;
+      let attemptNumber = 1;
+      let sessionBest = null; // { steps, time, cleared }
+      let sessionSaved = false;
+
+      // "title" | "playing" | "quiz" | "result" | "ranking"
+      let state = "title";
+      let rankReturnState = "title";
+      let timerStarted = false;
+      let timeLeft = MODE_CONFIG.easy.timeLimit;
+      let elapsedTime = 0;
+
+      // Active quiz state (3 random turning steps per Hard run)
+      let activeQuiz = null; // { text, correctSide: "left"|"right", leftVal, rightVal }
+      let quizSteps = new Set();
+      let quizTriggeredCount = 0;
+      let embers = [];
+
+      // Stairs & character physics
+      let stairs = [];
+      let currentStep = 0;
+      let playerFacing = 1;
+
+      let width = 360;
+      let height = 560;
+      let dpr = 1;
+      let camX = 0;
+      let camY = 0;
+      let playerVisX = 0;
+      let playerVisY = 0;
+      let playerHop = 0;
+      let fallVy = 0;
+      let fallVx = 0;
+      let fallActive = false;
+      let fallAngle = 0;
+      let shakeTime = 0;
+      let particles = [];
+      let floatingTexts = [];
+      let clouds = [];
+      let lastFrameTime = 0;
+      let rafId = null;
+
+      function initClouds() {
+        clouds = [];
+        for (let i = 0; i < 8; i++) {
+          clouds.push({
+            x: Math.random() * 1.2 - 0.1,
+            y: Math.random() * 0.9,
+            s: 0.6 + Math.random() * 0.9,
+            speed: 0.008 + Math.random() * 0.015
+          });
+        }
+        embers = [];
+        for (let i = 0; i < 36; i++) {
+          embers.push({
+            x: Math.random(),
+            y: Math.random(),
+            r: 1.2 + Math.random() * 2.8,
+            vy: 0.06 + Math.random() * 0.14,
+            drift: (Math.random() - 0.5) * 0.06,
+            phase: Math.random() * Math.PI * 2,
+            hot: Math.random() > 0.35
+          });
+        }
+      }
+
+      function generateStairs() {
+        stairs = [{ gx: 0, gy: 0, dirFromPrev: 1 }];
+        let gx = 0;
+        let gy = 0;
+        let dir = Math.random() < 0.5 ? 1 : -1;
+        let streak = 0;
+
+        for (let i = 1; i <= GOAL_STEPS; i++) {
+          if (i === 1) {
+            dir = Math.random() < 0.5 ? 1 : -1;
+            streak = 1;
+          } else {
+            const flipChance = selectedMode === "hard"
+              ? (streak >= 4 ? 0.65 : streak === 1 ? 0.28 : 0.36)
+              : (streak >= 4 ? 0.72 : streak === 1 ? 0.36 : 0.48);
+            if (Math.random() < flipChance) {
+              dir = -dir;
+              streak = 1;
+            } else {
+              streak++;
+            }
+          }
+          gx += dir;
+          gy += 1;
+          stairs.push({ gx, gy, dirFromPrev: dir });
+        }
+      }
+
+      function updateSelectorStyles() {
+        // Character
+        if (selectedChar === "dino") {
+          charDinoBtn.className = "char-opt py-2 px-2 rounded-xl border-2 border-emerald-500 bg-emerald-50 text-emerald-900 font-extrabold text-xs flex items-center justify-center gap-1.5 transition";
+          charDogBtn.className = "char-opt py-2 px-2 rounded-xl border-2 border-slate-200 bg-slate-50 text-slate-600 font-extrabold text-xs flex items-center justify-center gap-1.5 transition";
+        } else {
+          charDogBtn.className = "char-opt py-2 px-2 rounded-xl border-2 border-amber-500 bg-amber-50 text-amber-900 font-extrabold text-xs flex items-center justify-center gap-1.5 transition";
+          charDinoBtn.className = "char-opt py-2 px-2 rounded-xl border-2 border-slate-200 bg-slate-50 text-slate-600 font-extrabold text-xs flex items-center justify-center gap-1.5 transition";
+        }
+
+        // Mode
+        if (selectedMode === "easy") {
+          modeEasyBtn.className = "py-2.5 px-2 rounded-xl border-2 border-emerald-500 bg-emerald-50 text-emerald-900 font-extrabold text-xs transition flex flex-col items-center";
+          modeHardBtn.className = "py-2.5 px-2 rounded-xl border-2 border-slate-200 bg-slate-50 text-slate-600 font-extrabold text-xs transition flex flex-col items-center";
+          modeBadgeHud.textContent = "EASY";
+          modeBadgeHud.className = "px-2 py-0.5 rounded-full text-[10px] font-extrabold tracking-wide bg-emerald-500/85 text-white uppercase";
+          turnBtnLabel.textContent = "방향 전환";
+          turnBtnHint.textContent = "← · A · Z";
+        } else {
+          modeHardBtn.className = "py-2.5 px-2 rounded-xl border-2 border-rose-500 bg-rose-50 text-rose-900 font-extrabold text-xs transition flex flex-col items-center";
+          modeEasyBtn.className = "py-2.5 px-2 rounded-xl border-2 border-slate-200 bg-slate-50 text-slate-600 font-extrabold text-xs transition flex flex-col items-center";
+          modeBadgeHud.textContent = "HARD";
+          modeBadgeHud.className = "px-2 py-0.5 rounded-full text-[10px] font-extrabold tracking-wide bg-rose-500/90 text-white uppercase";
+          turnBtnLabel.textContent = "방향 전환";
+          turnBtnHint.textContent = "← · A · Z (돌발 퀴즈 3회)";
+        }
+
+        playerCharEmoji.textContent = selectedChar === "dino" ? "🦖" : "🐶";
+        rankCountBadge.textContent = String(rankings.length);
+      }
+
+      function updateHeartsAndHud() {
+        const hearts = "❤️".repeat(Math.max(0, livesLeft)) + "🤍".repeat(Math.max(0, MAX_LIVES - livesLeft));
+        heartsHud.textContent = hearts;
+        playerNameHud.textContent = currentPlayerName;
+        attemptHud.textContent = `도전 ${Math.min(MAX_LIVES, attemptNumber)} / ${MAX_LIVES}`;
+      }
+
+      function updateOverlays() {
+        titleOverlay.classList.toggle("hidden", state !== "title");
+        quizOverlay.classList.toggle("hidden", state !== "quiz");
+        resultOverlay.classList.toggle("hidden", state !== "result");
+        rankOverlay.classList.toggle("hidden", state !== "ranking");
+        readyHint.classList.toggle("hidden", !(state === "playing" && !timerStarted));
+
+        const disabled = state !== "playing";
+        turnBtn.disabled = disabled;
+        climbBtn.disabled = disabled;
+      }
+
+      function updateUI() {
+        const limit = MODE_CONFIG[selectedMode].timeLimit;
+        stepDisplay.textContent = String(currentStep);
+        timeDisplay.textContent = Math.max(0, timeLeft).toFixed(1);
+
+        const pct = Math.max(0, Math.min(100, (timeLeft / limit) * 100));
+        timeBar.style.width = `${pct}%`;
+
+        if (timeLeft <= 5) {
+          timeBar.className = "h-full rounded-full bg-rose-500 transition-[width,background-color] duration-75 ease-linear";
+          timeDisplay.className = "text-base font-extrabold tabular-nums leading-none text-rose-300";
+        } else if (timeLeft <= 10) {
+          timeBar.className = "h-full rounded-full bg-amber-400 transition-[width,background-color] duration-75 ease-linear";
+          timeDisplay.className = "text-base font-extrabold tabular-nums leading-none text-amber-300";
+        } else {
+          timeBar.className = "h-full rounded-full bg-emerald-400 transition-[width,background-color] duration-75 ease-linear";
+          timeDisplay.className = "text-base font-extrabold tabular-nums leading-none text-emerald-300";
+        }
+      }
+
+      function startNewSession() {
+        const rawName = nicknameInput.value.trim();
+        currentPlayerName = rawName.length > 0 ? rawName : "플레이어";
+        livesLeft = MAX_LIVES;
+        attemptNumber = 1;
+        sessionBest = null;
+        sessionSaved = false;
+        lastSavedId = null;
+        updateHeartsAndHud();
+        startAttempt();
+      }
+
+      function startAttempt() {
+        generateStairs();
+        currentStep = 0;
+        playerFacing = stairs[1].dirFromPrev;
+        timeLeft = MODE_CONFIG[selectedMode].timeLimit;
+        elapsedTime = 0;
+        timerStarted = false;
+        lastTickSecond = 6;
+        activeQuiz = null;
+        quizSteps = new Set();
+        quizTriggeredCount = 0;
+        if (MODE_CONFIG[selectedMode].quizOnTurn) {
+          const turnCandidates = [];
+          for (let i = 2; i <= GOAL_STEPS; i++) {
+            if (stairs[i].dirFromPrev !== stairs[i - 1].dirFromPrev) {
+              turnCandidates.push(i);
+            }
+          }
+          for (let i = turnCandidates.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const tmp = turnCandidates[i];
+            turnCandidates[i] = turnCandidates[j];
+            turnCandidates[j] = tmp;
+          }
+          turnCandidates.slice(0, 3).forEach((idx) => quizSteps.add(idx));
+        }
+
+        camX = stairs[0].gx;
+        camY = stairs[0].gy;
+        playerVisX = stairs[0].gx;
+        playerVisY = stairs[0].gy;
+        playerHop = 0;
+        fallActive = false;
+        fallVx = 0;
+        fallVy = 0;
+        fallAngle = 0;
+        shakeTime = 0;
+        particles = [];
+        floatingTexts = [];
+
+        state = "playing";
+        updateHeartsAndHud();
+        updateUI();
+        updateOverlays();
+      }
+
+      function recordSessionBest(steps, time, cleared) {
+        const candidate = { steps, time: Math.max(0.01, time), cleared };
+        if (!sessionBest || compareRecords(candidate, sessionBest) < 0) {
+          sessionBest = candidate;
+        }
+      }
+
+      function finalizeSessionToRanking() {
+        if (sessionSaved || !sessionBest) return;
+        const entry = {
+          id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          name: currentPlayerName,
+          char: selectedChar,
+          mode: selectedMode,
+          steps: sessionBest.steps,
+          time: Number(sessionBest.time.toFixed(2)),
+          cleared: sessionBest.cleared
+        };
+        rankings.push(entry);
+        rankings.sort(compareRecords);
+        saveRankings(rankings);
+        lastSavedId = entry.id;
+        sessionSaved = true;
+        rankCountBadge.textContent = String(rankings.length);
+      }
+
+      // Arithmetic Quiz Generator for Hard Mode
+      function generateQuiz() {
+        const ops = ["+", "-", "×", "÷"];
+        const op = ops[Math.floor(Math.random() * ops.length)];
+        let a, b, answer;
+
+        if (op === "+") {
+          a = 2 + Math.floor(Math.random() * 14);
+          b = 2 + Math.floor(Math.random() * 14);
+          answer = a + b;
+        } else if (op === "-") {
+          a = 8 + Math.floor(Math.random() * 15);
+          b = 2 + Math.floor(Math.random() * Math.min(9, a - 1));
+          answer = a - b;
+        } else if (op === "×") {
+          a = 2 + Math.floor(Math.random() * 8);
+          b = 2 + Math.floor(Math.random() * 8);
+          answer = a * b;
+        } else {
+          b = 2 + Math.floor(Math.random() * 8);
+          answer = 2 + Math.floor(Math.random() * 8);
+          a = b * answer;
+        }
+
+        // Plausible distractor
+        const deltaChoices = [-3, -2, -1, 1, 2, 3];
+        let wrong = answer + deltaChoices[Math.floor(Math.random() * deltaChoices.length)];
+        if (wrong < 0 || wrong === answer) wrong = answer + 2;
+
+        const correctSide = Math.random() < 0.5 ? "left" : "right";
+        return {
+          text: `${a} ${op} ${b} = ?`,
+          correctSide,
+          leftVal: correctSide === "left" ? answer : wrong,
+          rightVal: correctSide === "right" ? answer : wrong
+        };
+      }
+
+      function openQuiz(stepIdx) {
+        quizSteps.delete(stepIdx);
+        quizTriggeredCount++;
+        activeQuiz = generateQuiz();
+        quizCountBadge.textContent = `🔥 돌발 퀴즈 ${quizTriggeredCount} / 3`;
+        quizQuestion.textContent = activeQuiz.text;
+        quizLeftVal.textContent = String(activeQuiz.leftVal);
+        quizRightVal.textContent = String(activeQuiz.rightVal);
+        state = "quiz";
+        playQuizPopSound();
+        updateOverlays();
+      }
+
+      function answerQuiz(side) {
+        if (state !== "quiz" || !activeQuiz) return;
+        ensureAudio();
+        const isCorrect = side === activeQuiz.correctSide;
+        activeQuiz = null;
+        state = "playing";
+        updateOverlays();
+
+        if (isCorrect) {
+          executeStep(true);
+        } else {
+          fallActive = true;
+          fallVx = -playerFacing * 3.8;
+          fallVy = 2.6;
+          shakeTime = 0.25;
+          playFailSound();
+          finishAttempt("quiz_wrong");
+        }
+      }
+
+      function executeStep(isTurn) {
+        const attemptDir = isTurn ? -playerFacing : playerFacing;
+        const nextStair = stairs[currentStep + 1];
+        if (!nextStair) return;
+
+        playerFacing = attemptDir;
+        flashButton(isTurn ? turnBtn : climbBtn);
+
+        if (nextStair.dirFromPrev === attemptDir) {
+          currentStep++;
+          playerHop = 1.0;
+          playStepSound(currentStep, isTurn);
+          spawnParticles(nextStair.gx, nextStair.gy, isTurn ? "#a5b4fc" : "#6ee7b7", 6);
+
+          if (currentStep === 10 || currentStep === 25 || currentStep === 40) {
+            spawnFloatingText(`${currentStep}계단!`, nextStair.gx, nextStair.gy, "#fef08a");
+          } else if (currentStep === 45) {
+            spawnFloatingText("곧 정상!", nextStair.gx, nextStair.gy, "#fde047");
+          }
+
+          updateUI();
+
+          if (currentStep >= GOAL_STEPS) {
+            playClearSound();
+            spawnConfetti();
+            finishAttempt("clear");
+          }
+        } else {
+          fallActive = true;
+          fallVx = attemptDir * 3.8;
+          fallVy = 2.6;
+          shakeTime = 0.25;
+          playFailSound();
+          finishAttempt("wrong");
+        }
+      }
+
+      function handleAction(isTurn) {
+        if (state !== "playing") return;
+        ensureAudio();
+
+        if (!timerStarted) {
+          timerStarted = true;
+          readyHint.classList.add("hidden");
+        }
+
+        if (isTurn && MODE_CONFIG[selectedMode].quizOnTurn) {
+          const nextIdx = currentStep + 1;
+          const nextStair = stairs[nextIdx];
+          if (nextStair && nextStair.dirFromPrev === -playerFacing && quizSteps.has(nextIdx)) {
+            openQuiz(nextIdx);
+          } else {
+            executeStep(true);
+          }
+          return;
+        }
+
+        executeStep(isTurn);
+      }
+
+      function finishAttempt(reason) {
+        const cleared = reason === "clear";
+        recordSessionBest(currentStep, elapsedTime, cleared);
+        livesLeft = Math.max(0, livesLeft - 1);
+        const currentTry = attemptNumber;
+        attemptNumber++;
+        updateHeartsAndHud();
+
+        // Populate result overlay
+        resultSteps.textContent = `${currentStep} / ${GOAL_STEPS}`;
+        if (cleared) {
+          resultBadge.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold mb-2 bg-emerald-100 text-emerald-700";
+          resultBadge.textContent = `${currentTry}번째 도전 클리어!`;
+          resultTitle.textContent = "50계단 정상 정복!";
+          const speed = (GOAL_STEPS / Math.max(0.01, elapsedTime)).toFixed(1);
+          resultSub.textContent = `평균 초당 ${speed}계단 속도로 돌파했어요!`;
+          resultTimeLabel.textContent = "클리어 시간";
+          resultTime.textContent = `${elapsedTime.toFixed(2)}초`;
+        } else {
+          resultBadge.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold mb-2 bg-rose-100 text-rose-700";
+          resultBadge.textContent = `${currentTry}번째 도전 종료`;
+          if (reason === "timeout") {
+            resultTitle.textContent = "시간 초과!";
+            resultSub.textContent = "조금만 더 빠르게 올라가 보세요.";
+            resultTimeLabel.textContent = "남은 계단";
+            resultTime.textContent = `${GOAL_STEPS - currentStep}개`;
+          } else if (reason === "quiz_wrong") {
+            resultTitle.textContent = "퀴즈 오답!";
+            resultSub.textContent = "계산 실수로 발을 헛디뎠어요!";
+            resultTimeLabel.textContent = "경과 시간";
+            resultTime.textContent = `${elapsedTime.toFixed(2)}초`;
+          } else {
+            resultTitle.textContent = "방향을 잘못 골랐어요!";
+            resultSub.textContent = "꺾이는 계단에서는 '방향 전환'을 눌러주세요.";
+            resultTimeLabel.textContent = "경과 시간";
+            resultTime.textContent = `${elapsedTime.toFixed(2)}초`;
+          }
+        }
+
+        if (sessionBest.cleared) {
+          sessionBestText.textContent = `내 최고 기록: 50계단 클리어 (${sessionBest.time.toFixed(2)}초)`;
+        } else {
+          sessionBestText.textContent = `내 최고 기록: ${sessionBest.steps}계단 (${sessionBest.time.toFixed(2)}초)`;
+        }
+
+        if (livesLeft > 0) {
+          retryBtn.textContent = `다음 기회 도전 (남은 ${livesLeft}번)`;
+          finishEarlyBtn.classList.toggle("hidden", !cleared);
+          state = "result";
+          updateOverlays();
+        } else {
+          // All 3 opportunities complete -> finalize and show ranking!
+          finalizeSessionToRanking();
+          retryBtn.textContent = "랭킹 보기";
+          finishEarlyBtn.classList.add("hidden");
+          state = "result";
+          updateOverlays();
+        }
+      }
+
+      // Ranking rendering
+      function renderRankings() {
+        const btns = [
+          { el: filterAllBtn, val: "all" },
+          { el: filterEasyBtn, val: "easy" },
+          { el: filterHardBtn, val: "hard" }
+        ];
+        btns.forEach(({ el, val }) => {
+          if (rankFilter === val) {
+            el.className = "py-1.5 rounded-lg bg-white text-slate-900 shadow-sm transition";
+          } else {
+            el.className = "py-1.5 rounded-lg text-slate-500 hover:text-slate-800 transition";
+          }
+        });
+
+        const filtered = rankings
+          .filter((r) => rankFilter === "all" || r.mode === rankFilter)
+          .slice()
+          .sort(compareRecords);
+
+        if (filtered.length === 0) {
+          rankList.innerHTML = `<div class="py-10 text-center text-xs text-slate-400 font-semibold">아직 등록된 기록이 없어요.<br />첫 번째 랭커가 되어보세요!</div>`;
+          return;
+        }
+
+        rankList.innerHTML = filtered.map((r, idx) => {
+          const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `${idx + 1}`;
+          const isMe = r.id === lastSavedId;
+          const charEmoji = r.char === "dino" ? "🦖" : "🐶";
+          const modePill = r.mode === "hard"
+            ? `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-black">HARD</span>`
+            : `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[9px] font-black">EASY</span>`;
+          const scoreText = r.cleared
+            ? `<span class="text-emerald-700 font-black">50/50</span>`
+            : `<span class="text-slate-800 font-black">${r.steps}/50</span>`;
+          const subTime = `${Number(r.time).toFixed(2)}초`;
+          const rowCls = isMe
+            ? "bg-amber-50 border-amber-300 ring-1 ring-amber-200"
+            : "bg-slate-50 border-slate-100";
+
+          return `
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${rowCls}">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-5 text-center text-sm font-black text-slate-500 shrink-0">${medal}</span>
+                <span class="text-base leading-none shrink-0">${charEmoji}</span>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-xs font-extrabold text-slate-900 truncate max-w-[110px]">${escapeHtml(r.name)}</span>
+                    ${modePill}
+                  </div>
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="text-xs leading-tight tabular-nums">${scoreText}</div>
+                <div class="text-[10px] font-semibold text-slate-500 tabular-nums">${subTime}</div>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, (ch) => ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;"
+        }[ch]));
+      }
+
+      function openRanking(fromState) {
+        rankReturnState = fromState;
+        clearConfirmArmed = false;
+        clearRankBtn.textContent = "랭킹 초기화";
+        rankFilter = fromState === "result" ? selectedMode : "all";
+        rankSubtitle.textContent = fromState === "result"
+          ? `${currentPlayerName}님의 3번 도전이 끝났어요!`
+          : "클리어 우선 · 같은 계단은 빠른 시간 순";
+        closeRankBtn.classList.toggle("hidden", fromState !== "title");
+        renderRankings();
+        state = "ranking";
+        updateOverlays();
+      }
+
+      // Particles & floating text
+      function spawnParticles(gx, gy, color, count) {
+        const pos = gridToScreen(gx, gy);
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 55 + Math.random() * 140;
+          particles.push({
+            x: pos.x,
+            y: pos.y - 12,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 90,
+            life: 0.45 + Math.random() * 0.35,
+            maxLife: 0.8,
+            size: 3 + Math.random() * 4,
+            color
+          });
+        }
+      }
+
+      function spawnConfetti() {
+        const colors = ["#fbbf24", "#34d399", "#60a5fa", "#f472b6", "#a78bfa", "#ffffff"];
+        for (let i = 0; i < 65; i++) {
+          particles.push({
+            x: width * (0.2 + Math.random() * 0.6),
+            y: height * (0.18 + Math.random() * 0.2),
+            vx: (Math.random() - 0.5) * 320,
+            vy: -140 - Math.random() * 200,
+            life: 1.1 + Math.random() * 0.9,
+            maxLife: 2.0,
+            size: 5 + Math.random() * 4,
+            color: colors[i % colors.length]
+          });
+        }
+      }
+
+      function spawnFloatingText(text, gx, gy, color) {
+        const pos = gridToScreen(gx, gy);
+        floatingTexts.push({
+          text,
+          x: pos.x,
+          y: pos.y - 54,
+          vy: -48,
+          life: 0.75,
+          maxLife: 0.75,
+          color
+        });
+      }
+
+      function flashButton(btn) {
+        btn.classList.add("pressed");
+        setTimeout(() => btn.classList.remove("pressed"), 90);
+      }
+
+      // Projection
+      const STEP_W = 54;
+      const STEP_H = 30;
+
+      function gridToScreen(gx, gy) {
+        const anchorX = width * 0.5;
+        const anchorY = height * 0.68;
+        return {
+          x: anchorX + (gx - camX) * STEP_W,
+          y: anchorY - (gy - camY) * STEP_H
+        };
+      }
+
+      function lerp(a, b, t) {
+        return a + (b - a) * t;
+      }
+
+      function lerpColor(c1, c2, t) {
+        const r = Math.round(lerp(c1[0], c2[0], t));
+        const g = Math.round(lerp(c1[1], c2[1], t));
+        const b = Math.round(lerp(c1[2], c2[2], t));
+        return `rgb(${r},${g},${b})`;
+      }
+
+      function drawDoomBackground(t, p) {
+        // Apocalyptic crimson-to-obsidian sky intensifying toward step 50
+        const topCol = lerpColor([28, 7, 15], [10, 2, 8], p);
+        const midCol = lerpColor([115, 16, 26], [153, 27, 27], p);
+        const botCol = lerpColor([194, 65, 12], [220, 38, 38], p);
+
+        const grad = ctx.createLinearGradient(0, 0, 0, height);
+        grad.addColorStop(0, topCol);
+        grad.addColorStop(0.55, midCol);
+        grad.addColorStop(1, botCol);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, width, height);
+
+        // Eclipsed blood moon with pulsing demonic aura
+        const moonX = width * 0.72;
+        const moonY = height * 0.23;
+        const pulse = 1 + Math.sin(t * 2.6) * 0.06;
+        const aura = ctx.createRadialGradient(moonX, moonY, 16, moonX, moonY, 96 * pulse);
+        aura.addColorStop(0, "rgba(255, 100, 60, 0.85)");
+        aura.addColorStop(0.45, "rgba(220, 38, 38, 0.42)");
+        aura.addColorStop(1, "rgba(220, 38, 38, 0)");
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(moonX, moonY, 96 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Blood moon disc
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.arc(moonX, moonY, 34, 0, Math.PI * 2);
+        ctx.fill();
+        // Dark eclipse core
+        ctx.fillStyle = "#18060d";
+        ctx.beginPath();
+        ctx.arc(moonX - 3, moonY + 1, 29, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Subtle lightning / hellfire rift streaks near top
+        const flash = Math.sin(t * 7.3) > 0.965 ? 0.35 : 0;
+        if (flash > 0) {
+          ctx.fillStyle = `rgba(255, 180, 120, ${flash})`;
+          ctx.fillRect(0, 0, width, height);
+        }
+
+        // Smoldering dark clouds
+        ctx.fillStyle = "rgba(24, 6, 12, 0.5)";
+        for (const c of clouds) {
+          const cx = c.x * width;
+          const cy = ((c.y * 0.65 + camY * 0.008 * c.s) % 0.72) * height;
+          const r = 24 * c.s;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.arc(cx + r * 0.95, cy - r * 0.2, r * 0.8, 0, Math.PI * 2);
+          ctx.arc(cx + r * 1.7, cy + r * 0.06, r * 0.65, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Jagged obsidian mountain silhouettes
+        ctx.fillStyle = "#14050a";
+        ctx.beginPath();
+        ctx.moveTo(0, height);
+        const peaks = [
+          [0, 0.82], [0.12, 0.72], [0.22, 0.80], [0.36, 0.66],
+          [0.50, 0.78], [0.64, 0.68], [0.78, 0.79], [0.90, 0.70], [1, 0.82]
+        ];
+        for (const [px, py] of peaks) {
+          ctx.lineTo(px * width, py * height);
+        }
+        ctx.lineTo(width, height);
+        ctx.closePath();
+        ctx.fill();
+
+        // Lava glow rising from the bottom abyss
+        const lavaGrad = ctx.createLinearGradient(0, height * 0.76, 0, height);
+        lavaGrad.addColorStop(0, "rgba(239, 68, 68, 0)");
+        lavaGrad.addColorStop(0.6, "rgba(249, 115, 22, 0.28)");
+        lavaGrad.addColorStop(1, "rgba(251, 146, 60, 0.55)");
+        ctx.fillStyle = lavaGrad;
+        ctx.fillRect(0, height * 0.76, width, height * 0.24);
+
+        // Rising embers & ash particles
+        for (const em of embers) {
+          const ex = em.x * width + Math.sin(t * 2.2 + em.phase) * 8;
+          const ey = em.y * height;
+          ctx.fillStyle = em.hot
+            ? `rgba(253, 186, 116, ${0.55 + 0.35 * Math.sin(t * 5 + em.phase)})`
+            : "rgba(239, 68, 68, 0.55)";
+          ctx.beginPath();
+          ctx.arc(ex, ey, em.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function drawBackground(t) {
+        const p = Math.max(0, Math.min(1, camY / GOAL_STEPS));
+        if (selectedMode === "hard") {
+          drawDoomBackground(t, p);
+          return;
+        }
+        let topCol, botCol;
+
+        if (p < 0.5) {
+          const k = p / 0.5;
+          topCol = lerpColor([56, 189, 248], [249, 115, 22], k);
+          botCol = lerpColor([224, 242, 254], [254, 215, 170], k);
+        } else {
+          const k = (p - 0.5) / 0.5;
+          topCol = lerpColor([249, 115, 22], [30, 27, 75], k);
+          botCol = lerpColor([254, 215, 170], [88, 28, 135], k);
+        }
+
+        const grad = ctx.createLinearGradient(0, 0, 0, height);
+        grad.addColorStop(0, topCol);
+        grad.addColorStop(1, botCol);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, width, height);
+
+        if (p > 0.55) {
+          const starAlpha = Math.min(1, (p - 0.55) / 0.35);
+          ctx.fillStyle = `rgba(255,255,255,${starAlpha * 0.8})`;
+          for (let i = 0; i < 28; i++) {
+            const sx = ((i * 97 + 19) % 100) / 100 * width;
+            const sy = ((i * 53 + 11) % 70) / 100 * height;
+            const twinkle = 0.7 + 0.3 * Math.sin(t * 2.5 + i);
+            ctx.beginPath();
+            ctx.arc(sx, sy, (i % 3 === 0 ? 1.8 : 1.1) * twinkle, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        const cloudAlpha = Math.max(0.12, 0.75 - p * 0.65);
+        ctx.fillStyle = `rgba(255,255,255,${cloudAlpha})`;
+        for (const c of clouds) {
+          const cx = c.x * width;
+          const cy = ((c.y + camY * 0.015 * c.s) % 1.1 - 0.05) * height;
+          const r = 20 * c.s;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.arc(cx + r * 0.9, cy - r * 0.25, r * 0.8, 0, Math.PI * 2);
+          ctx.arc(cx + r * 1.65, cy + r * 0.05, r * 0.65, 0, Math.PI * 2);
+          ctx.arc(cx - r * 0.75, cy + r * 0.1, r * 0.65, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function drawRoundRect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      }
+
+      function drawStair(i, s, t) {
+        const pos = gridToScreen(s.gx, s.gy);
+        if (pos.y < -90 || pos.y > height + 90) return;
+
+        const isSummit = i === GOAL_STEPS;
+        const isGround = i === 0;
+        const isNext = i === currentStep + 1 && (state === "playing" || state === "quiz");
+
+        const w = isSummit ? 104 : isGround ? 86 : 62;
+        const h = isSummit ? 22 : 16;
+        const sideH = isSummit ? 18 : 14;
+        const x = pos.x - w / 2;
+        const y = pos.y;
+
+        ctx.fillStyle = "rgba(15, 23, 42, 0.16)";
+        drawRoundRect(x + 3, y + sideH + 2, w, h * 0.6, 5);
+        ctx.fill();
+
+        let topCol = "#f8fafc";
+        let sideCol = "#94a3b8";
+        let trimCol = "#38bdf8";
+        if (selectedMode === "hard") {
+          topCol = "#2e1a20";
+          sideCol = "#14080c";
+          trimCol = "#f97316";
+          if (isSummit) {
+            topCol = "#dc2626";
+            sideCol = "#450a0a";
+            trimCol = "#facc15";
+          } else if (i >= 40) {
+            topCol = "#3b0f1b";
+            sideCol = "#1a0409";
+            trimCol = "#ef4444";
+          } else if (isGround) {
+            topCol = "#3f2027";
+            sideCol = "#1a0b0e";
+            trimCol = "#fb7185";
+          }
+        } else {
+          if (isSummit) {
+            topCol = "#fde047";
+            sideCol = "#ca8a04";
+            trimCol = "#f59e0b";
+          } else if (i >= 40) {
+            topCol = "#f5d0fe";
+            sideCol = "#a21caf";
+            trimCol = "#e879f9";
+          } else if (i >= 25) {
+            topCol = "#ffedd5";
+            sideCol = "#c2410c";
+            trimCol = "#fb923c";
+          } else if (isGround) {
+            topCol = "#e2e8f0";
+            sideCol = "#64748b";
+            trimCol = "#34d399";
+          }
+        }
+
+        ctx.fillStyle = sideCol;
+        drawRoundRect(x, y + 6, w, sideH + 4, 5);
+        ctx.fill();
+
+        ctx.fillStyle = topCol;
+        drawRoundRect(x, y, w, h, 5);
+        ctx.fill();
+
+        ctx.fillStyle = trimCol;
+        drawRoundRect(x + 4, y + 3, w - 8, 4, 2);
+        ctx.fill();
+
+        if (isNext) {
+          const pulse = 0.55 + 0.45 * Math.sin(t * 7);
+          ctx.strokeStyle = `rgba(255,255,255,${pulse})`;
+          ctx.lineWidth = 2.5;
+          drawRoundRect(x - 1, y - 1, w + 2, h + 2, 6);
+          ctx.stroke();
+        }
+
+        if (i > 0 && (i % 10 === 0 || i === GOAL_STEPS)) {
+          ctx.fillStyle = selectedMode === "hard" ? (isSummit ? "#fef08a" : "#fed7aa") : (isSummit ? "#713f12" : "#334155");
+          ctx.font = "800 11px Inter, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(isSummit ? "GOAL 50" : String(i), pos.x, y + sideH * 0.8 + 4);
+        }
+
+        if (isSummit) {
+          const fx = pos.x + 28;
+          const fy = y;
+          ctx.strokeStyle = "#78350f";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(fx, fy);
+          ctx.lineTo(fx, fy - 62);
+          ctx.stroke();
+
+          const wave = Math.sin(t * 6) * 4;
+          ctx.fillStyle = "#ef4444";
+          ctx.beginPath();
+          ctx.moveTo(fx, fy - 60);
+          ctx.lineTo(fx - 34, fy - 50 + wave);
+          ctx.lineTo(fx, fy - 38);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = "#facc15";
+          ctx.beginPath();
+          ctx.arc(fx, fy - 64, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Cute Dino Character
+      function drawDino(t) {
+        const stride = playerHop > 0.1 ? 4.5 : 0;
+        const bob = Math.sin(t * 8) * (playerHop > 0 ? 0 : 1.2);
+
+        // Wagging tail
+        const tailWag = Math.sin(t * 10) * 3;
+        ctx.fillStyle = "#10b981";
+        ctx.beginPath();
+        ctx.moveTo(-10, -14 + bob);
+        ctx.quadraticCurveTo(-22, -16 + tailWag, -27, -23 + tailWag);
+        ctx.quadraticCurveTo(-18, -7 + bob, -6, -8 + bob);
+        ctx.closePath();
+        ctx.fill();
+
+        // Dorsal spikes
+        ctx.fillStyle = "#f59e0b";
+        const spikes = [
+          [-14, -22], [-10, -29], [-6, -36], [-1, -41]
+        ];
+        spikes.forEach(([sx, sy]) => {
+          ctx.beginPath();
+          ctx.arc(sx, sy + bob, 3.6, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Stubby legs
+        ctx.fillStyle = "#059669";
+        drawRoundRect(-9 - stride * 0.5, -10, 7.5, 11, 3.5);
+        ctx.fill();
+        drawRoundRect(2 + stride * 0.5, -10, 7.5, 11, 3.5);
+        ctx.fill();
+
+        // Round chunky body
+        ctx.fillStyle = "#10b981";
+        ctx.beginPath();
+        ctx.ellipse(-1, -18 + bob, 13.5, 12.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Cute cream belly
+        ctx.fillStyle = "#fef3c7";
+        ctx.beginPath();
+        ctx.ellipse(5, -17 + bob, 7.2, 8.2, 0.1, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Tiny T-rex arm
+        ctx.fillStyle = "#059669";
+        drawRoundRect(8, -22 + bob, 7, 4.5, 2.2);
+        ctx.fill();
+
+        // Big cute head
+        ctx.fillStyle = "#10b981";
+        ctx.beginPath();
+        ctx.ellipse(3, -33 + bob, 13.5, 11.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Snout highlight
+        ctx.fillStyle = "#34d399";
+        ctx.beginPath();
+        ctx.ellipse(10, -31 + bob, 7, 6.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Nostril
+        ctx.fillStyle = "#065f46";
+        ctx.beginPath();
+        ctx.arc(13, -33.5 + bob, 1.3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Big sparkly eye
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.arc(5.5, -36 + bob, 2.7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(6.4, -36.9 + bob, 1.0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Rosy cheek
+        ctx.fillStyle = "rgba(244, 114, 182, 0.65)";
+        ctx.beginPath();
+        ctx.ellipse(3.5, -30.2 + bob, 3.2, 1.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Little smile
+        ctx.strokeStyle = "#065f46";
+        ctx.lineWidth = 1.6;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.arc(9.5, -28.5 + bob, 3.2, 0.15, Math.PI * 0.72);
+        ctx.stroke();
+      }
+
+      // Derpy Cute Dog Character
+      function drawDog(t) {
+        const stride = playerHop > 0.1 ? 4.5 : 0;
+        const bob = Math.sin(t * 9) * (playerHop > 0 ? 0 : 1.3);
+
+        // Wiggly tail
+        const tailWag = Math.sin(t * 16) * 5;
+        ctx.strokeStyle = "#d97706";
+        ctx.lineWidth = 5;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-11, -15 + bob);
+        ctx.quadraticCurveTo(-20, -21 + tailWag, -22, -26 + tailWag);
+        ctx.stroke();
+
+        // Stubby legs
+        ctx.fillStyle = "#e2e8f0";
+        drawRoundRect(-9 - stride * 0.5, -10, 7, 11, 3.5);
+        ctx.fill();
+        drawRoundRect(2 + stride * 0.5, -10, 7, 11, 3.5);
+        ctx.fill();
+
+        // Plump cream body
+        ctx.fillStyle = "#fffbeb";
+        ctx.beginPath();
+        ctx.ellipse(-1, -17 + bob, 13.5, 11.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#e5e7eb";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        // Red bandana collar
+        ctx.fillStyle = "#ef4444";
+        drawRoundRect(-9, -26 + bob, 19, 4.5, 2.2);
+        ctx.fill();
+        // Tiny golden bell
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath();
+        ctx.arc(6.5, -21.5 + bob, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Back ear (floppy)
+        ctx.fillStyle = "#b45309";
+        ctx.beginPath();
+        ctx.ellipse(-5, -34 + bob, 4.8, 9, 0.35, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Round derpy head
+        ctx.fillStyle = "#fffbeb";
+        ctx.beginPath();
+        ctx.ellipse(2.5, -34 + bob, 12.8, 11.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#e5e7eb";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        // Cute brown patch on forehead
+        ctx.fillStyle = "#d97706";
+        ctx.beginPath();
+        ctx.ellipse(0.5, -40 + bob, 7.2, 4.8, -0.15, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Front floppy ear
+        const earBounce = Math.sin(t * 10) * 1.5;
+        ctx.fillStyle = "#d97706";
+        ctx.beginPath();
+        ctx.ellipse(-2.5, -32 + bob + earBounce, 4.8, 8.8, 0.48, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Derpy dot eyes
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.arc(5.5, -36 + bob, 2.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(11, -35.2 + bob, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Rosy blush
+        ctx.fillStyle = "rgba(251, 113, 133, 0.55)";
+        ctx.beginPath();
+        ctx.ellipse(3.5, -31.5 + bob, 3, 1.7, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Round nose
+        ctx.fillStyle = "#1e293b";
+        ctx.beginPath();
+        ctx.ellipse(12.2, -31.5 + bob, 2.9, 2.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Silly pink tongue sticking out!
+        ctx.fillStyle = "#fb7185";
+        ctx.beginPath();
+        ctx.ellipse(10.5, -27.2 + bob, 2.4, 3.2, 0.15, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      function drawPlayer(t) {
+        const pos = gridToScreen(playerVisX, playerVisY);
+        const hopOffset = Math.sin(playerHop * Math.PI) * 18;
+        const px = pos.x;
+        const py = pos.y - hopOffset;
+
+        ctx.save();
+        ctx.translate(px, py);
+        if (fallActive) {
+          ctx.rotate(fallAngle);
+        }
+        ctx.scale(playerFacing, 1);
+
+        if (!fallActive) {
+          ctx.fillStyle = "rgba(15, 23, 42, 0.24)";
+          ctx.beginPath();
+          ctx.ellipse(0, hopOffset + 3, 14 - playerHop * 4, 4.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        if (selectedChar === "dino") {
+          drawDino(t);
+        } else {
+          drawDog(t);
+        }
+
+        ctx.restore();
+      }
+
+      function drawParticlesAndText(dt) {
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.vy += 420 * dt;
+          pt.life -= dt;
+          if (pt.life <= 0) {
+            particles.splice(i, 1);
+            continue;
+          }
+          const alpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = pt.color;
+          ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+        }
+        ctx.globalAlpha = 1;
+
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          const ft = floatingTexts[i];
+          ft.y += ft.vy * dt;
+          ft.life -= dt;
+          if (ft.life <= 0) {
+            floatingTexts.splice(i, 1);
+            continue;
+          }
+          const alpha = Math.max(0, ft.life / ft.maxLife);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.font = "900 18px Inter, sans-serif";
+          ctx.textAlign = "center";
+          ctx.strokeStyle = "rgba(15, 23, 42, 0.75)";
+          ctx.lineWidth = 4;
+          ctx.strokeText(ft.text, ft.x, ft.y);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x, ft.y);
+          ctx.restore();
+        }
+      }
+
+      function resizeCanvas() {
+        const rect = canvasWrap.getBoundingClientRect();
+        width = Math.max(240, rect.width);
+        height = Math.max(280, rect.height);
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        canvas.style.width = `${width}px`;
+        canvas.style.height = `${height}px`;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function loop(now) {
+        if (!lastFrameTime) lastFrameTime = now;
+        const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+        lastFrameTime = now;
+        const t = now / 1000;
+
+        for (const c of clouds) {
+          c.x += c.speed * dt;
+          if (c.x > 1.15) c.x = -0.15;
+        }
+        if (selectedMode === "hard") {
+          for (const em of embers) {
+            em.y -= em.vy * dt;
+            em.x += em.drift * dt * 0.25;
+            if (em.y < -0.05) {
+              em.y = 1.04;
+              em.x = Math.random();
+            }
+            if (em.x < -0.05) em.x = 1.05;
+            if (em.x > 1.05) em.x = -0.05;
+          }
+        }
+
+        // Countdown keeps ticking even while a Hard-mode quiz popup is open!
+        if ((state === "playing" || state === "quiz") && timerStarted) {
+          timeLeft -= dt;
+          elapsedTime += dt;
+
+          if (timeLeft <= 5 && timeLeft > 0) {
+            const sec = Math.ceil(timeLeft);
+            if (sec < lastTickSecond) {
+              lastTickSecond = sec;
+              playTickSound();
+            }
+          }
+
+          if (timeLeft <= 0) {
+            timeLeft = 0;
+            activeQuiz = null;
+            playFailSound();
+            updateUI();
+            finishAttempt("timeout");
+          } else {
+            updateUI();
+          }
+        }
+
+        const target = stairs[currentStep];
+        const followRate = Math.min(1, dt * 13);
+        if (!fallActive) {
+          playerVisX = lerp(playerVisX, target.gx, Math.min(1, dt * 22));
+          playerVisY = lerp(playerVisY, target.gy, Math.min(1, dt * 22));
+          camX = lerp(camX, target.gx, followRate);
+          camY = lerp(camY, target.gy, followRate);
+        } else {
+          playerVisX += fallVx * dt;
+          playerVisY += fallVy * dt;
+          fallVy -= 18 * dt;
+          fallAngle += playerFacing * 6 * dt;
+        }
+
+        if (playerHop > 0) {
+          playerHop = Math.max(0, playerHop - dt * 6.5);
+        }
+
+        ctx.save();
+        if (shakeTime > 0) {
+          shakeTime -= dt;
+          const mag = shakeTime * 28;
+          ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+        }
+
+        drawBackground(t);
+
+        const startIdx = Math.max(0, currentStep - 8);
+        const endIdx = Math.min(GOAL_STEPS, currentStep + 18);
+        for (let i = startIdx; i <= endIdx; i++) {
+          drawStair(i, stairs[i], t);
+        }
+
+        drawPlayer(t);
+        drawParticlesAndText(dt);
+
+        ctx.restore();
+        rafId = requestAnimationFrame(loop);
+      }
+
+      // Event Bindings
+      charDinoBtn.addEventListener("click", () => {
+        selectedChar = "dino";
+        updateSelectorStyles();
+      });
+      charDogBtn.addEventListener("click", () => {
+        selectedChar = "dog";
+        updateSelectorStyles();
+      });
+      modeEasyBtn.addEventListener("click", () => {
+        selectedMode = "easy";
+        timeLeft = MODE_CONFIG.easy.timeLimit;
+        updateSelectorStyles();
+        updateUI();
+      });
+      modeHardBtn.addEventListener("click", () => {
+        selectedMode = "hard";
+        timeLeft = MODE_CONFIG.hard.timeLimit;
+        updateSelectorStyles();
+        updateUI();
+      });
+
+      startBtn.addEventListener("click", () => {
+        ensureAudio();
+        startNewSession();
+      });
+
+      nicknameInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          ensureAudio();
+          startNewSession();
+        }
+      });
+
+      openRankFromTitleBtn.addEventListener("click", () => {
+        openRanking("title");
+      });
+
+      homeBtn.addEventListener("click", () => {
+        state = "title";
+        timerStarted = false;
+        activeQuiz = null;
+        timeLeft = MODE_CONFIG[selectedMode].timeLimit;
+        updateSelectorStyles();
+        updateUI();
+        updateOverlays();
+      });
+
+      turnBtn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        handleAction(true);
+      });
+
+      climbBtn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        handleAction(false);
+      });
+
+      quizLeftBtn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        answerQuiz("left");
+      });
+
+      quizRightBtn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        answerQuiz("right");
+      });
+
+      retryBtn.addEventListener("click", () => {
+        ensureAudio();
+        if (livesLeft > 0) {
+          startAttempt();
+        } else {
+          openRanking("result");
+        }
+      });
+
+      finishEarlyBtn.addEventListener("click", () => {
+        finalizeSessionToRanking();
+        openRanking("result");
+      });
+
+      filterAllBtn.addEventListener("click", () => {
+        rankFilter = "all";
+        renderRankings();
+      });
+      filterEasyBtn.addEventListener("click", () => {
+        rankFilter = "easy";
+        renderRankings();
+      });
+      filterHardBtn.addEventListener("click", () => {
+        rankFilter = "hard";
+        renderRankings();
+      });
+
+      newPlayerBtn.addEventListener("click", () => {
+        nicknameInput.value = "";
+        livesLeft = MAX_LIVES;
+        attemptNumber = 1;
+        state = "title";
+        timeLeft = MODE_CONFIG[selectedMode].timeLimit;
+        generateStairs();
+        currentStep = 0;
+        camX = stairs[0].gx;
+        camY = stairs[0].gy;
+        playerVisX = stairs[0].gx;
+        playerVisY = stairs[0].gy;
+        playerFacing = stairs[1].dirFromPrev;
+        fallActive = false;
+        updateSelectorStyles();
+        updateHeartsAndHud();
+        updateUI();
+        updateOverlays();
+        setTimeout(() => nicknameInput.focus(), 80);
+      });
+
+      closeRankBtn.addEventListener("click", () => {
+        state = rankReturnState === "title" ? "title" : "title";
+        updateOverlays();
+      });
+
+      clearRankBtn.addEventListener("click", () => {
+        if (!clearConfirmArmed) {
+          clearConfirmArmed = true;
+          clearRankBtn.textContent = "정말 삭제할까요?";
+          return;
+        }
+        rankings = [];
+        saveRankings(rankings);
+        lastSavedId = null;
+        clearConfirmArmed = false;
+        clearRankBtn.textContent = "랭킹 초기화";
+        rankCountBadge.textContent = "0";
+        renderRankings();
+      });
+
+      muteBtn.addEventListener("click", () => {
+        muted = !muted;
+        soundOnIcon.classList.toggle("hidden", muted);
+        soundOffIcon.classList.toggle("hidden", !muted);
+        if (!muted) ensureAudio();
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.repeat) return;
+        const activeTag = document.activeElement && document.activeElement.tagName;
+        if (activeTag === "INPUT" || activeTag === "TEXTAREA") return;
+
+        const code = e.code;
+
+        if (state === "quiz") {
+          if (code === "ArrowLeft" || code === "KeyA" || code === "KeyZ") {
+            e.preventDefault();
+            answerQuiz("left");
+          } else if (code === "ArrowRight" || code === "KeyD" || code === "KeyX") {
+            e.preventDefault();
+            answerQuiz("right");
+          }
+          return;
+        }
+
+        if (state === "result") {
+          if (code === "Space" || code === "Enter") {
+            e.preventDefault();
+            retryBtn.click();
+          }
+          return;
+        }
+
+        if (state === "playing") {
+          if (code === "ArrowLeft" || code === "KeyA" || code === "KeyZ" || code === "ShiftLeft") {
+            e.preventDefault();
+            handleAction(true);
+          } else if (
+            code === "ArrowRight" ||
+            code === "ArrowUp" ||
+            code === "Space" ||
+            code === "KeyD" ||
+            code === "KeyX" ||
+            code === "KeyK"
+          ) {
+            e.preventDefault();
+            handleAction(false);
+          }
+        }
+      });
+
+      window.addEventListener("resize", resizeCanvas);
+
+      window.addEventListener("load", () => {
+        initClouds();
+        generateStairs();
+        currentStep = 0;
+        camX = stairs[0].gx;
+        camY = stairs[0].gy;
+        playerVisX = stairs[0].gx;
+        playerVisY = stairs[0].gy;
+        playerFacing = stairs[1].dirFromPrev;
+        updateSelectorStyles();
+        updateHeartsAndHud();
+        updateUI();
+        updateOverlays();
+        resizeCanvas();
+        if (rafId) cancelAnimationFrame(rafId);
+        lastFrameTime = 0;
+        rafId = requestAnimationFrame(loop);
+      });
+    })();
+  </script>
+</body>
+</html>
