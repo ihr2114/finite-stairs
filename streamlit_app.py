@@ -14,5 +14,6 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-html_code = Path(__file__).with_name("유한의계단(10208류인하).html").read_text(encoding="utf-8")
+html_file = next(Path(__file__).parent.glob("*.html"))
+html_code = html_file.read_text(encoding="utf-8")
 components.html(html_code, height=760, scrolling=False)
